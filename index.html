@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>متابعة السيارات</title>
+  <meta name="theme-color" content="#0b1220"/>
+
+  <!-- Supabase Library -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root{
+      --bg:#0b1220; --panel:#0f1a2b; --stroke:rgba(255,255,255,.08);
+      --text:#eaf0ff; --muted:rgba(234,240,255,.65);
+      --shadow:0 14px 40px rgba(0,0,0,.35);
+      --accent:#6ee7ff; --accent2:#8b5cf6; --ok:#22c55e; --warn:#fbbf24;
+    }
+    [data-theme="light"]{
+      --bg:#f6f7fb; --panel:#fff; --stroke:rgba(15,23,42,.10);
+      --text:#0f172a; --muted:rgba(15,23,42,.62);
+      --shadow:0 10px 26px rgba(2,6,23,.10);
+      --accent:#0ea5e9; --accent2:#7c3aed; --ok:#16a34a; --warn:#d97706;
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{
+      margin:0; font-family:system-ui,-apple-system,"Segoe UI",Arial;
+      background: radial-gradient(1200px 700px at 80% -10%, rgba(110,231,255,.18), transparent 60%),
+                  radial-gradient(900px 500px at 10% 0%, rgba(139,92,246,.16), transparent 55%),
+                  var(--bg);
+      color:var(--text);
+    }
+    .app{display:grid; grid-template-columns:340px 1fr; min-height:100vh}
+    @media (max-width:980px){.app{grid-template-columns:1fr}}
+    .sidebar{padding:18px; border-left:1px solid var(--stroke); background:linear-gradient(180deg, rgba(255,255,255,.03), transparent 32%)}
+    @media (max-width:980px){.sidebar{border-left:none;border-bottom:1px solid var(--stroke)}}
+    .brand{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid var(--stroke);border-radius:16px;box-shadow:var(--shadow);background:color-mix(in oklab, var(--panel) 92%, transparent)}
+    .logo{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,color-mix(in oklab,var(--accent) 55%, transparent),color-mix(in oklab,var(--accent2) 55%, transparent));border:1px solid var(--stroke);font-size:20px}
+    .brand-title{font-weight:800} .brand-sub{font-size:12px;color:var(--muted);margin-top:2px}
+    .panel{margin-top:14px;padding:14px;border:1px solid var(--stroke);border-radius:16px;background:color-mix(in oklab,var(--panel) 92%, transparent)}
+    .panel-title{font-weight:700;margin-bottom:10px}
+    .lbl{display:block;font-size:13px;color:var(--muted);margin-top:10px;margin-bottom:6px}
+    select,input{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--stroke);background:color-mix(in oklab,var(--panel) 88%, transparent);color:var(--text);outline:none}
+    .btnrow{display:flex;gap:10px;margin-top:12px}
+    button{padding:11px 12px;border-radius:12px;border:1px solid var(--stroke);cursor:pointer;font-weight:700;color:var(--text);background:color-mix(in oklab,var(--panel) 92%, transparent)}
+    .primary{border-color:color-mix(in oklab,var(--accent) 40%, var(--stroke));background:linear-gradient(135deg,color-mix(in oklab,var(--accent) 55%, transparent),color-mix(in oklab,var(--accent2) 45%, transparent))}
+    .tiny{padding:7px 10px;border-radius:10px;font-size:12px}
+    .main{padding:22px}
+    .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+    @media (max-width:980px){.topbar{flex-direction:column}}
+    h1{margin:0;font-size:28px} .sub{margin:6px 0 0;color:var(--muted);font-size:14px}
+    .stats{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    @media (max-width:980px){.stats{justify-content:flex-start}}
+    .stat{min-width:104px;padding:12px;border-radius:16px;border:1px solid var(--stroke);background:color-mix(in oklab,var(--panel) 92%, transparent);text-align:center}
+    .stat.accent{border-color:color-mix(in oklab,var(--accent) 40%, var(--stroke));background:linear-gradient(135deg,color-mix(in oklab,var(--accent) 22%, transparent),color-mix(in oklab,var(--accent2) 18%, transparent))}
+    .stat-k{font-size:22px;font-weight:900} .stat-l{font-size:12px;color:var(--muted);margin-top:2px}
+    .grid{display:grid;grid-template-columns:1fr;gap:14px}
+    @media (min-width:1020px){.grid{grid-template-columns:1.2fr 1.2fr .9fr}}
+    .card{border:1px solid var(--stroke);border-radius:18px;background:color-mix(in oklab,var(--panel) 92%, transparent);box-shadow:var(--shadow);overflow:hidden}
+    .card-head{padding:14px 14px 10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--stroke)}
+    .list{padding:12px;display:flex;flex-direction:column;gap:10px;min-height:120px}
+    .item{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--stroke);background:color-mix(in oklab,var(--panel) 80%, transparent)}
+    .meta{font-size:12px;color:var(--muted);margin-top:3px}
+    .tag{font-size:12px;padding:6px 10px;border-radius:999px;border:1px solid var(--stroke);color:var(--muted)}
+    .tag.ok{color:color-mix(in oklab,var(--ok) 85%, var(--text))}
+    .tag.warn{color:color-mix(in oklab,var(--warn) 85%, var(--text))}
+    .tag.mine{color:color-mix(in oklab,var(--accent) 85%, var(--text))}
+    .msg{margin-top:10px;font-size:13px;color:var(--muted);min-height:18px}
+    .note{margin-top:14px;padding:12px 14px;border-radius:16px;border:1px dashed var(--stroke);color:var(--muted);background:color-mix(in oklab,var(--panel) 75%, transparent);line-height:1.6}
+  </style>
+</head>
+
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">🚗</div>
+      <div>
+        <div class="brand-title">Car Pool</div>
+        <div class="brand-sub">Live Tracker</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">اختيار المستخدم</div>
+      <label class="lbl">اسمك</label>
+      <select id="nameSelect"></select>
+
+      <label class="lbl">بحث سريع</label>
+      <input id="search" placeholder="ابحث برقم السيارة أو الاسم…" />
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">إجراءات (الأسطول فقط)</div>
+      <label class="lbl">رقم السيارة</label>
+      <select id="carSelect"></select>
+
+      <div class="btnrow">
+        <button id="btnTake" class="primary">استلام</button>
+        <button id="btnReturn">إرجاع</button>
+      </div>
+
+      <div class="btnrow">
+        <button id="toggleTheme" class="tiny">تبديل الوضع</button>
+      </div>
+
+      <div id="msg" class="msg"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1>متابعة السيارات</h1>
+        <p class="sub">السيارة تختفي من المتاح فور استلامها، وتعود عند الإرجاع.</p>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="stat-k" id="statTotal">—</div><div class="stat-l">الإجمالي</div></div>
+        <div class="stat"><div class="stat-k" id="statAvailable">—</div><div class="stat-l">متاحة (pool)</div></div>
+        <div class="stat"><div class="stat-k" id="statTaken">—</div><div class="stat-l">مستلمة (pool)</div></div>
+        <div class="stat accent"><div class="stat-k" id="statMine">—</div><div class="stat-l">باسمي (pool)</div></div>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <div class="card-head"><h2>السيارات المتاحة (Pool)</h2><span class="tag ok">Available</span></div>
+        <div id="availableList" class="list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>السيارات المستلمة (Pool)</h2><span class="tag warn">Taken</span></div>
+        <div id="takenList" class="list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>سيارات باسمي (Pool)</h2><span class="tag mine">Mine</span></div>
+        <div id="mineList" class="list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>سيارات الورشة</h2><span class="tag warn">Workshop</span></div>
+        <div id="workshopList" class="list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>تغيير الشفت</h2><span class="tag mine">Shift</span></div>
+        <div id="shiftList" class="list"></div>
+      </div>
+    </section>
+
+    <div class="note">
+      <b>ملاحظة:</b> أزرار (إلى الورشة/إلى الشفت/رجوع للأسطول) متاحة للجميع. عند الرجوع للأسطول تصبح السيارة <b>متاحة تلقائيًا</b>.
+    </div>
+  </main>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  // Theme
+  const savedTheme = localStorage.getItem("theme") || "dark";
+  document.documentElement.dataset.theme = savedTheme === "light" ? "light" : "dark";
+
+  const btnTheme = document.getElementById("toggleTheme");
+  btnTheme.addEventListener("click", () => {
+    const current = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    const next = current === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("theme", next);
+  });
+
+  const setMsg = (t) => (document.getElementById("msg").textContent = t || "");
+
+  // Supabase keys
+  const SUPABASE_URL = "https://nvoyapnfqbvxgydpqfjw.supabase.co";
+  const SUPABASE_ANON_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im52b3lhcG5mcWJ2eGd5ZHBxZmp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0NDY5NDYsImV4cCI6MjA4NTAyMjk0Nn0.kTzP9SaoOpAJOL-mXWg2aS2hcRoG_yjwsKvP8_kNaiQ";
+
+  if (!window.supabase?.createClient) {
+    setMsg("❌ Supabase library not loaded (CDN).");
+    return;
+  }
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const AREA = { POOL:"pool", WORKSHOP:"workshop", SHIFT:"shift" };
+
+  // Fixed names
+  const NAMES = ["DNNQ","DNNQ1/H","DNNQ1","DNNQ2","DNNQ3","DNNQ3/G","DNNQ4","DNNQ4/H","DHNQ","DNNQ5","DNNQ7","DNNQ8"];
+
+  const elName = document.getElementById("nameSelect");
+  const elCar = document.getElementById("carSelect");
+  const elSearch = document.getElementById("search");
+  const btnTake = document.getElementById("btnTake");
+  const btnReturn = document.getElementById("btnReturn");
+
+  elName.innerHTML = NAMES.map(n => `<option value="${n}">${n}</option>`).join("");
+
+  const statTotal = document.getElementById("statTotal");
+  const statAvailable = document.getElementById("statAvailable");
+  const statTaken = document.getElementById("statTaken");
+  const statMine = document.getElementById("statMine");
+
+  const elAvailable = document.getElementById("availableList");
+  const elTaken = document.getElementById("takenList");
+  const elMine = document.getElementById("mineList");
+  const elWorkshop = document.getElementById("workshopList");
+  const elShift = document.getElementById("shiftList");
+
+  const matchesSearch = (car, q) => {
+    if (!q) return true;
+    const hay = `${car.car_no||""} ${car.taken_by||""} ${car.area||""}`.toLowerCase();
+    return hay.includes(q.toLowerCase());
+  };
+
+  const itemHTML = (car) => {
+    const area = car.area || AREA.POOL;
+    const statusLine =
+      area === AREA.POOL
+        ? (car.status === "taken"
+            ? `<div class="meta">مستلمة بواسطة: <b>${car.taken_by||"-"}</b></div>`
+            : `<div class="meta">متاحة</div>`)
+        : `<div class="meta">بواسطة: <b>${car.taken_by || "-"}</b></div>`;
+
+    const areaLine =
+      area === AREA.WORKSHOP ? `<div class="meta">📍 الورشة</div>` :
+      area === AREA.SHIFT ? `<div class="meta">🔄 تغيير الشفت</div>` :
+      `<div class="meta">🚗 الأسطول</div>`;
+
+    const tagClass =
+      area === AREA.WORKSHOP ? "warn" :
+      area === AREA.SHIFT ? "mine" :
+      (car.status === "available" ? "ok" : "warn");
+
+    const tagText =
+      area === AREA.WORKSHOP ? "Workshop" :
+      area === AREA.SHIFT ? "Shift" :
+      (car.status === "available" ? "Available" : "Taken");
+
+    const buttons = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        ${
+          area !== AREA.WORKSHOP
+            ? `<button class="tiny" data-area="${AREA.WORKSHOP}" data-car="${car.car_no}">إلى الورشة</button>`
+            : `<button class="tiny" data-area="${AREA.POOL}" data-car="${car.car_no}">رجوع للأسطول</button>`
+        }
+        ${
+          area !== AREA.SHIFT
+            ? `<button class="tiny" data-area="${AREA.SHIFT}" data-car="${car.car_no}">إلى الشفت</button>`
+            : `<button class="tiny" data-area="${AREA.POOL}" data-car="${car.car_no}">رجوع للأسطول</button>`
+        }
+      </div>
+    `;
+
+    return `
+      <div class="item">
+        <div>
+          <b>${car.car_no}</b>
+          ${statusLine}
+          ${areaLine}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+          <span class="tag ${tagClass}">${tagText}</span>
+          ${buttons}
+        </div>
+      </div>
+    `;
+  };
+
+  async function setArea(carNo, toArea){
+    const who = elName.value;
+
+    // سياسة واضحة:
+    // - نقل للورشة/الشفت => نجعلها "taken" وتسجيل اسم الشخص
+    // - رجوع للأسطول => نجعلها "available" ومسح الاسم
+    const patch =
+      toArea === AREA.POOL
+        ? { area: AREA.POOL, status: "available", taken_by: null, taken_at: null, returned_at: new Date().toISOString() }
+        : { area: toArea, status: "taken", taken_by: who, taken_at: new Date().toISOString(), returned_at: null };
+
+    const { error } = await supabase.from("cars").update(patch).eq("car_no", carNo);
+    if (error){
+      setMsg("❌ فشل التحويل: " + error.message);
+      console.error(error);
+      return;
+    }
+    setMsg("✅ تم تحديث السيارة " + carNo);
+    loadCars();
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLElement)) return;
+    const area = t.getAttribute("data-area");
+    const car = t.getAttribute("data-car");
+    if (area && car) setArea(car, area);
+  });
+
+  async function loadCars(){
+    const { data, error } = await supabase.from("cars").select("*").order("car_no", { ascending:true });
+    if (error){
+      setMsg("❌ Supabase error: " + error.message + " | تأكد أن جدول cars موجود وعمود area موجود وRLS معطّل.");
+      console.error(error);
+      return;
+    }
+
+    const chosenName = elName.value;
+    const q = (elSearch.value||"").trim();
+
+    const fixed = data.map(c => ({ ...c, area: c.area || AREA.POOL }));
+    const filtered = fixed.filter(c => matchesSearch(c, q));
+
+    const pool = filtered.filter(c => c.area === AREA.POOL);
+    const workshop = filtered.filter(c => c.area === AREA.WORKSHOP);
+    const shift = filtered.filter(c => c.area === AREA.SHIFT);
+
+    const available = pool.filter(c => c.status === "available");
+    const taken = pool.filter(c => c.status === "taken");
+    const mine = pool.filter(c => c.status === "taken" && c.taken_by === chosenName);
+
+    // Stats (pool only)
+    const poolAll = fixed.filter(c => c.area === AREA.POOL);
+    statTotal.textContent = fixed.length;
+    statAvailable.textContent = poolAll.filter(c=>c.status==="available").length;
+    statTaken.textContent = poolAll.filter(c=>c.status==="taken").length;
+    statMine.textContent = poolAll.filter(c=>c.status==="taken" && c.taken_by===chosenName).length;
+
+    elAvailable.innerHTML = available.length ? available.map(itemHTML).join("") : `<div class="meta">لا توجد</div>`;
+    elTaken.innerHTML = taken.length ? taken.map(itemHTML).join("") : `<div class="meta">لا توجد</div>`;
+    elMine.innerHTML = mine.length ? mine.map(itemHTML).join("") : `<div class="meta">لا توجد</div>`;
+
+    elWorkshop.innerHTML = workshop.length ? workshop.map(itemHTML).join("") : `<div class="meta">لا توجد سيارات في الورشة</div>`;
+    elShift.innerHTML = shift.length ? shift.map(itemHTML).join("") : `<div class="meta">لا توجد سيارات في تغيير الشفت</div>`;
+
+    // Dropdown للاستلام/الإرجاع (pool فقط)
+    const forSelect = poolAll
+      .filter(c => c.status === "available" || (c.status === "taken" && c.taken_by === chosenName))
+      .sort((a,b)=> String(a.car_no).localeCompare(String(b.car_no)));
+
+    const prev = elCar.value;
+    elCar.innerHTML = forSelect.map(c=>{
+      const tag = c.status === "available" ? "متاحة" : "باسمك";
+      return `<option value="${c.car_no}">${c.car_no} (${tag})</option>`;
+    }).join("");
+
+    if ([...elCar.options].some(o=>o.value===prev)) elCar.value = prev;
+
+    setMsg("✅ Loaded");
+  }
+
+  async function takeCar(){
+    const name = elName.value;
+    const carNo = elCar.value;
+
+    const { data, error } = await supabase.from("cars")
+      .update({ status:"taken", taken_by:name, taken_at:new Date().toISOString(), returned_at:null, area: AREA.POOL })
+      .eq("car_no", carNo)
+      .eq("area", AREA.POOL)
+      .eq("status","available")
+      .select();
+
+    if (error) return setMsg("فشل الاستلام: " + error.message);
+    if (!data || data.length === 0) return setMsg("هذه السيارة غير متاحة الآن.");
+    setMsg("✅ تم استلام السيارة " + carNo);
+    loadCars();
+  }
+
+  async function returnCar(){
+    const name = elName.value;
+    const carNo = elCar.value;
+
+    const { data, error } = await supabase.from("cars")
+      .update({ status:"available", taken_by:null, returned_at:new Date().toISOString(), area: AREA.POOL })
+      .eq("car_no", carNo)
+      .eq("area", AREA.POOL)
+      .eq("status","taken")
+      .eq("taken_by", name)
+      .select();
+
+    if (error) return setMsg("فشل الإرجاع: " + error.message);
+    if (!data || data.length === 0) return setMsg("لا يمكنك إرجاع سيارة ليست باسمك.");
+    setMsg("↩️ تم إرجاع السيارة " + carNo);
+    loadCars();
+  }
+
+  btnTake.addEventListener("click", takeCar);
+  btnReturn.addEventListener("click", returnCar);
+  elName.addEventListener("change", loadCars);
+  elSearch.addEventListener("input", loadCars);
+
+  // Realtime
+  supabase.channel("cars-realtime")
+    .on("postgres_changes", { event:"*", schema:"public", table:"cars" }, loadCars)
+    .subscribe();
+
+  loadCars();
+});
+</script>
+</body>
+</html>
